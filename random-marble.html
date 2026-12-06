@@ -94,7 +94,7 @@ let mouthY=0,slowEnd=0,finX0=0,finX1=W,sf=1,slowShown=false; // sf: 시간 배�
 
 // OX: 지금 만드는 구간의 가로 위치. 구간 코드는 0~W 기준 좌표로 쓰고 헬퍼가 OX를 더해 줌 (코스가 좌우로 굽이치게)
 let OX=0,startX=0,camX=0,stepN=0;
-const weakBars=[],debris=[]; // 초록 막대(5개 이상 올라가면 무너짐), 무너져 떨어지는 조각
+const weakBars=[],debris=[]; // 초록 막대(구슬 5개 이상, 참가자 10명 미만이면 3개 이상 올라가면 무너짐), 무너져 떨어지는 조각
 const RANGE=600,WALLC='#473a8c';
 const add=(b,tint)=>{b.tint=tint;Composite.add(engine.world,b);return b};
 const rect=(x,y,w,h,a=0,tint='#8e7cc3',o={})=>add(Bodies.rectangle(x+OX,y,w,h,{isStatic:true,angle:a,friction:.05,frictionStatic:0,restitution:.35,...o}),tint);
@@ -125,14 +125,16 @@ function teeth(y,h){
 // 구간(장애물 모음). 각 함수는 y0에서 시작해 구간 높이를 반환
 const SEC={
   snake(y){ // 좁은 통로 안에서 경사판이 번갈아 달려 좌우로 구불구불 내려감 (뱀길)
-    const c=420,ins=(W-c)/2,TH=200,n=5,step=260,L=c*.78,y2=y+TH+n*step;
+    // 첫 막대의 높은 쪽 끝이 좁아지는 빗면 끝(y+TH)보다 아래에 오도록 막대들을 OFF만큼 내려 둠
+    // (예전엔 끝이 빗면 위로 튀어나와 빗면과 막대 끝 사이 틈에 구슬이 걸렸음)
+    const c=420,ins=(W-c)/2,TH=200,n=5,step=260,L=c*.78,OFF=110,y2=y+TH+n*step+70;
     poly([{x:0,y},{x:ins,y:y+TH},{x:0,y:y+TH}]);poly([{x:W,y},{x:W-ins,y:y+TH},{x:W,y:y+TH}]);
     rect(ins/2,(y+TH+y2)/2,ins,y2-y-TH,0,WALLC);rect(W-ins/2,(y+TH+y2)/2,ins,y2-y-TH,0,WALLC);
     for(let i=0;i<n;i++){ // 반대쪽에 80칸 이상 틈을 남겨 끼지 않게
-      const l=i%2==0;weak(rect(l?ins+L/2:W-ins-L/2,y+TH+40+i*step,L,16,l?.4:-.4,'#5fd3a7'),L);
+      const l=i%2==0;weak(rect(l?ins+L/2:W-ins-L/2,y+TH+OFF+i*step,L,16,l?.4:-.4,'#5fd3a7'),L);
     }
     poly([{x:0,y:y2},{x:ins,y:y2},{x:0,y:y2+TH}]);poly([{x:W,y:y2},{x:W-ins,y:y2},{x:W,y:y2+TH}]);
-    return TH+n*step+TH+40;
+    return y2-y+TH+40;
   },
   narrow(y){ // 길이 갑자기 좁아졌다가 다시 넓어짐 (가운데 느린 막대가 휘저음)
     const w=rnd(420,480),ins=(W-w)/2,TH=200,CL=480,y2=y+TH+CL; // 통로 폭을 넓혀 회전 막대를 2배로 길게(w-60)
@@ -345,6 +347,7 @@ function onHit(e){
   }
 }
 // 초록 막대: 위에 구슬이 5개 이상 올라가면 무너져 떨어짐 (4개부터는 붉게 변해 경고)
+// 참가자가 10명 미만이면 3개 이상에서 무너짐 (2개부터 경고)
 function collapse(b){
   b.broken=true;Composite.remove(engine.world,b);
   const d=Bodies.rectangle(b.position.x,b.position.y,b.bw,16,{angle:b.angle,collisionFilter:{mask:0}}); // 아무것과도 부딪히지 않고 떨어지기만 함
@@ -358,6 +361,7 @@ function collapse(b){
   if(visible(b.position)){sfx.play('crack');$('feed').textContent='💥 초록 막대가 무너졌다!'}
 }
 function checkWeak(){
+  const lim=total<10?3:5;
   for(const b of weakBars){
     if(b.broken)continue;
     const ca=Math.cos(b.angle),sa=Math.sin(b.angle);
@@ -369,8 +373,8 @@ function checkWeak(){
       const lx=dx*ca+dy*sa,ly=-dx*sa+dy*ca; // 막대 기준 좌표 (ly<0 이면 막대 위쪽)
       if(Math.abs(lx)<b.bw/2+m.r*.5&&ly<0&&-ly<8+m.r+8)n++;
     }
-    b.tint=n>=4?'#ff9f80':'#5fd3a7';
-    if(n>=5)collapse(b);
+    b.tint=n>=lim-1?'#ff9f80':'#5fd3a7';
+    if(n>=lim)collapse(b);
   }
 }
 // ── 물리 한 스텝 ──
