@@ -94,7 +94,7 @@ let mouthY=0,slowEnd=0,finX0=0,finX1=W,sf=1,slowShown=false; // sf: 시간 배�
 
 // OX: 지금 만드는 구간의 가로 위치. 구간 코드는 0~W 기준 좌표로 쓰고 헬퍼가 OX를 더해 줌 (코스가 좌우로 굽이치게)
 let OX=0,startX=0,camX=0,stepN=0;
-const weakBars=[],debris=[]; // 초록 막대(구슬 5개 이상, 참가자 10명 미만이면 3개 이상 올라가면 무너짐), 무너져 떨어지는 조각
+const weakBars=[],debris=[]; // 초록 막대(구슬 5개 이상 올라가면 무너짐. 참가자 10명 미만은 3개, 10~25명은 4개), 무너져 떨어지는 조각
 const RANGE=600,WALLC='#473a8c';
 const add=(b,tint)=>{b.tint=tint;Composite.add(engine.world,b);return b};
 const rect=(x,y,w,h,a=0,tint='#8e7cc3',o={})=>add(Bodies.rectangle(x+OX,y,w,h,{isStatic:true,angle:a,friction:.05,frictionStatic:0,restitution:.35,...o}),tint);
@@ -347,7 +347,7 @@ function onHit(e){
   }
 }
 // 초록 막대: 위에 구슬이 5개 이상 올라가면 무너져 떨어짐 (4개부터는 붉게 변해 경고)
-// 참가자가 10명 미만이면 3개 이상에서 무너짐 (2개부터 경고)
+// 참가자가 10명 미만이면 3개, 10~25명이면 4개 이상에서 무너짐 (하나 적을 때부터 경고)
 function collapse(b){
   b.broken=true;Composite.remove(engine.world,b);
   const d=Bodies.rectangle(b.position.x,b.position.y,b.bw,16,{angle:b.angle,collisionFilter:{mask:0}}); // 아무것과도 부딪히지 않고 떨어지기만 함
@@ -361,7 +361,7 @@ function collapse(b){
   if(visible(b.position)){sfx.play('crack');$('feed').textContent='💥 초록 막대가 무너졌다!'}
 }
 function checkWeak(){
-  const lim=total<10?3:5;
+  const lim=total<10?3:total<=25?4:5;
   for(const b of weakBars){
     if(b.broken)continue;
     const ca=Math.cos(b.angle),sa=Math.sin(b.angle);
